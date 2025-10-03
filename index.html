@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Control Systems Visualizer</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.min.js"></script>
+   <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #64748b;
+            --accent: #f59e0b;
+            --danger: #dc2626;
+            --success: #059669;
+            --background: #f8fafc;
+            --card: #ffffff;
+        }
+
+        .dark :root {}
+        .dark body { background: #0f172a; color: #e2e8f0; }
+        .dark .control-panel, .dark .plot-container, .dark .threed-container, .dark header, .dark .enhanced-features, .dark .comparison-config, .dark .analysis-result, .dark .metric-card, .dark .explanation-tabs {
+            background: #111827; border-color: #1f2937; color: #e5e7eb;
+        }
+        .dark .subtitle { color: #94a3b8; }
+        .dark .story-card { background: linear-gradient(135deg, #0b1220 0%, #111827 100%); }
+        .dark .system-info { background: #0b1220; }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: var(--background);
+            color: #334155;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 25px;
+            background: var(--card);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: var(--primary);
+            margin-bottom: 10px;
+            font-size: 2.2em;
+        }
+
+        .subtitle {
+            color: var(--secondary);
+            font-size: 1.2em;
+            margin-bottom: 10px;
+        }
+
+        /* MAIN LAYOUT - FIXED */
+        .main-content {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 25px;
+            align-items: start;
+        }
+
+        .control-panel {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            height: fit-content;
+            position: sticky;
+            top: 20px;
+        }
+
+        .visualization-area {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+            min-width: 0;
+        }
+
+        .plot-container, .threed-container {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            width: 100%;
+        }
+
+        .threed-container {
+            height: 450px;
+            position: relative;
+        }
+
+        #threed-canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+        }
+
+        .threed-controls {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(255,255,255,0.95);
+            padding: 12px;
+            border-radius: 8px;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        /* ENHANCED FEATURES - FIXED POSITIONING */
+        .enhanced-features {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            margin-top: 25px;
+            grid-column: 1 / -1;
+        }
+
+        .feature-section {
+            margin-bottom: 25px;
+        }
+
+        .feature-section h3 {
+            color: var(--primary);
+            margin-bottom: 18px;
+            border-bottom: 3px solid var(--accent);
+            padding-bottom: 10px;
+            font-size: 1.3em;
+        }
+
+        .stories-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 18px;
+        }
+
+        .story-card {
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 5px solid var(--accent);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            /*border: 1px solid #e0f2fe;*/
+        }
+
+        .story-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        .story-card h4 {
+            margin: 0 0 10px 0;
+            color: var(--primary);
+            font-size: 1.1em;
+        }
+
+        .story-card p {
+            margin: 0;
+            font-size: 0.95em;
+            color: var(--secondary);
+            line-height: 1.5;
+        }
+
+        .story-card small {
+            color: #64748b;
+            font-style: italic;
+        }
+
+        .analysis-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        /* FORM STYLES */
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 0.92em;
+        }
+
+        select, input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        select:focus, input[type="number"]:focus, input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .slider-container {
+            margin-top: 8px;
+        }
+
+        .slider-value {
+            text-align: center;
+            font-weight: bold;
+            color: var(--primary);
+            margin-top: 6px;
+            font-size: 0.9em;
+        }
+
+        /* BUTTON STYLES */
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+            width: 100%;
+            margin-bottom: 10px;
+        }
+
+        .btn:hover {
+            background: #1d4ed8;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+        }
+
+        .btn-success {
+            background: var(--success);
+        }
+
+        .btn-accent {
+            background: var(--accent);
+        }
+
+        .btn-accent:hover {
+            background: #d97706;
+        }
+
+        /* PID SECTION */
+        .pid-section {
+            background: #f0f9ff;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 5px solid var(--primary);
+            /*border: 1px solid #e0f2fe;*/
+        }
+
+        .pid-params {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+
+        /* TAB STYLES */
+        .tab-container {
+            margin: 20px 0;
+        }
+
+        .tabs {
+            display: flex;
+            background: #e2e8f0;
+            border-radius: 8px;
+            padding: 5px;
+            margin-bottom: 20px;
+        }
+
+        .tab {
+            padding: 10px 18px;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.3s;
+            text-align: center;
+            flex: 1;
+            font-size: 0.92em;
+            font-weight: 500;
+        }
+
+        .tab.active {
+            background: var(--primary);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* RESULTS AND EXPLANATIONS */
+        .explanation-container {
+            margin-top: 25px;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .metric-card {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            border-top: 4px solid var(--accent);
+            /*border: 1px solid #f1f5f9;*/
+        }
+
+        .metric-value {
+            font-size: 22px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        .metric-label {
+            font-size: 11px;
+            color: var(--secondary);
+            text-transform: uppercase;
+            margin-top: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        .explanation-tabs {
+            background: var(--card);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            margin: 20px 0;
+            border: 1px solid #f1f5f9;
+        }
+
+        .explanation-card {
+            padding: 25px;
+            display: flex;
+            align-items: flex-start;
+            gap: 20px;
+            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+            border-left: 5px solid var(--primary);
+            min-height: 120px;
+        }
+
+        .explanation-icon {
+            font-size: 2em;
+            flex-shrink: 0;
+            margin-top: 5px;
+        }
+
+        .explanation-content h4 {
+            margin: 0 0 12px 0;
+            color: var(--primary);
+            font-size: 1.2em;
+        }
+
+        .explanation-content p {
+            margin: 0;
+            line-height: 1.6;
+            font-size: 1.05em;
+            color: #334155;
+        }
+
+        .system-info {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            border-left: 4px solid var(--accent);
+            /*border: 1px solid #e2e8f0;*/
+        }
+
+        /* MODAL STYLES */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background-color: var(--card);
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+        }
+
+        .close {
+            color: #64748b;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            position: absolute;
+            right: 20px;
+            top: 20px;
+            transition: color 0.3s;
+        }
+
+        .close:hover {
+            color: var(--danger);
+        }
+
+        .comparison-form {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin: 20px 0;
+        }
+
+        .comparison-config {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .comparison-config h4 {
+            margin: 0 0 15px 0;
+            color: var(--primary);
+            font-size: 1.1em;
+        }
+
+        .analysis-result {
+            background: #f0f9ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 5px solid var(--success);
+            /*border: 1px solid #dcfce7;*/
+        }
+
+        .stability-indicator {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 0 5px;
+            font-size: 0.9em;
+        }
+
+        .stability-stable {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+        }
+
+        .stability-unstable {
+            background: #fecaca;
+            color: #dc2626;
+            border: 1px solid #fca5a5;
+        }
+
+        /* RESPONSIVE DESIGN */
+        @media (max-width: 1200px) {
+            .main-content {
+                grid-template-columns: 320px 1fr;
+                gap: 20px;
+            }
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+
+            .control-panel {
+                position: static;
+            }
+
+            .comparison-form {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            header {
+                padding: 20px;
+                margin-bottom: 20px;
+            }
+
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .pid-params {
+                grid-template-columns: 1fr;
+            }
+
+            .analysis-buttons {
+                grid-template-columns: 1fr;
+            }
+
+            .stories-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .explanation-card {
+                flex-direction: column;
+                text-align: center;
+                gap: 15px;
+            }
+
+            .modal-content {
+                margin: 10% auto;
+                padding: 20px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 10px;
+            }
+
+            .plot-container, .threed-container, .control-panel {
+                padding: 15px;
+            }
+
+            .metrics-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+        }
+
+        /* LOADING OVERLAY */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255,255,255,0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid #93c5fd;
+            border-top-color: #2563eb;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+   </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🤖 Advanced Control Systems Visualizer</h1>
+            <p class="subtitle">AI-Powered PID Tuning & 3D Visualizations</p>
+            <p>Interactive control systems education for engineers and non-technical audiences</p>
+            <div style="margin-top:10px; display:flex; gap:10px; justify-content:center;">
+                <button class="btn" onclick="toggleTheme()" style="max-width:200px;">
+                    🌓 Toggle Theme
+                </button>
+            </div>
+        </header>
+
+        <!-- FIXED: Main content layout -->
+        <div class="main-content">
+            <!-- Control Panel -->
+            <div class="control-panel">
+                <div class="form-group">
+                    <label for="systemType">System Type</label>
+                    <select id="systemType">
+                        <option value="second_order">Second Order System</option>
+                        <option value="mass_spring_damper">Mass-Spring-Damper</option>
+                        <option value="dc_motor">DC Motor</option>
+                        <option value="thermal_system">Thermal System</option>
+                    </select>
+                </div>
+
+                <div class="tab-container">
+                    <div class="tabs">
+                        <div class="tab active" onclick="switchTab('basic', this)">Basic Control</div>
+                        <div class="tab" onclick="switchTab('pid', this)">PID Control</div>
+                    </div>
+
+                    <div id="basic-tab" class="tab-content active">
+                        <div class="form-group">
+                            <label for="concept">Concept to Visualize</label>
+                            <select id="concept">
+                                <option value="overshoot">Overshoot</option>
+                                <option value="settling_time">Settling Time</option>
+                                <option value="rise_time">Rise Time</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="pid-tab" class="tab-content">
+                        <div class="pid-section">
+                            <h3>🎛️ PID Controller</h3>
+                            <div class="pid-params">
+                                <div>
+                                    <label for="kp">Kp</label>
+                                    <input type="number" id="kp" step="0.1" value="1.0" min="0" max="10">
+                                </div>
+                                <div>
+                                    <label for="ki">Ki</label>
+                                    <input type="number" id="ki" step="0.1" value="0.1" min="0" max="5">
+                                </div>
+                                <div>
+                                    <label for="kd">Kd</label>
+                                    <input type="number" id="kd" step="0.01" value="0.01" min="0" max="2">
+                                </div>
+                            </div>
+
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+                                <button class="btn btn-success" onclick="autoTune('ziegler_nichols')">
+                                    Auto-Tune (Ziegler-Nichols)
+                                </button>
+                                <button class="btn btn-accent" onclick="autoTune('tyreus_luyben')">
+                                    Auto-Tune (Tyreus-Luyben)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dynamic Parameters -->
+                <div id="parameters">
+                    <!-- Parameters will be loaded dynamically -->
+                </div>
+
+                <button class="btn" onclick="runSimulation()">🚀 Run Simulation</button>
+
+                <!-- Preset Examples -->
+                <div class="form-group" style="margin-top: 25px;">
+                    <label>Quick Examples</label>
+                    <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px;">
+                        <button class="btn btn-danger" onclick="loadExample('high_overshoot')">
+                            High Overshoot Example
+                        </button>
+                        <button class="btn btn-success" onclick="loadExample('slow_settling')">
+                            Slow Settling Example
+                        </button>
+                        <button class="btn btn-accent" onclick="loadExample('fast_response')">
+                            Fast Response Example
+                        </button>
+                        <button class="btn" onclick="loadExample('pid_demo')" style="background: #7e22ce;">
+                            PID Control Demo
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization Area -->
+            <div class="visualization-area">
+                <div class="plot-container">
+                    <div id="plot"></div>
+
+                    <!-- Results Section -->
+                    <div class="explanation-container" id="results" style="display: none;">
+                        <div class="metrics-grid" id="metricsGrid"></div>
+
+                        <div class="explanation-tabs">
+                            <div class="tabs">
+                                <div class="tab active" onclick="switchExplanationTab('simple', this)">Simple Explanation</div>
+                                <div class="tab" onclick="switchExplanationTab('technical', this)">Technical Details</div>
+                                <div class="tab" onclick="switchExplanationTab('analogy', this)">Real-world Analogy</div>
+                            </div>
+
+                            <div id="simple-tab" class="tab-content active">
+                                <div class="explanation-card">
+                                    <div class="explanation-icon">👨‍🎓</div>
+                                    <div class="explanation-content">
+                                        <h4>For Beginners</h4>
+                                        <p id="explanationSimple"></p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="technical-tab" class="tab-content">
+                                <div class="explanation-card">
+                                    <div class="explanation-icon">👨‍💻</div>
+                                    <div class="explanation-content">
+                                        <h4>For Engineers</h4>
+                                        <p id="explanationTechnical"></p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="analogy-tab" class="tab-content">
+                                <div class="explanation-card">
+                                    <div class="explanation-icon">🌍</div>
+                                    <div class="explanation-content">
+                                        <h4>Real-world Comparison</h4>
+                                        <p id="explanationAnalogy"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="system-info">
+                            <strong>System Type:</strong> <span id="systemTypeDisplay"></span> |
+                            <strong>Transfer Function:</strong> <span id="transferFunction"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="threed-container">
+                    <canvas id="threed-canvas"></canvas>
+                    <div class="threed-controls">
+                        <button class="btn" onclick="toggleAnimation()" style="padding: 8px 12px; font-size: 12px; margin: 0;">
+                            ⏯️ Toggle Animation
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Enhanced Features -->
+        <div class="enhanced-features">
+            <div class="feature-section">
+                <h3>🎯 Learning Stories</h3>
+                <div class="stories-grid" id="storiesGrid">
+                    <!-- Stories will be loaded here -->
+                </div>
+            </div>
+
+            <div class="feature-section">
+                <h3>📊 Advanced Analysis</h3>
+                <div class="analysis-buttons">
+                    <button class="btn btn-accent" onclick="runFrequencyAnalysis()">
+                        📈 Frequency Analysis
+                    </button>
+                    <button class="btn" onclick="exportBodeCSV()" style="background:#14b8a6;">
+                        ⬇️ Export Bode CSV
+                    </button>
+                    <button class="btn" onclick="exportBodePNG()" style="background:#06b6d4;">
+                        🖼️ Export Bode PNG
+                    </button>
+                    <button class="btn btn-accent" onclick="showComparisonTool()">
+                        ⚖️ Compare Systems
+                    </button>
+                    <button class="btn" onclick="exportCSV()" style="background:#10b981;">
+                        ⬇️ Export CSV
+                    </button>
+                    <button class="btn" onclick="exportPNG()" style="background:#0ea5e9;">
+                        🖼️ Export PNG
+                    </button>
+                    <button class="btn" onclick="copyShareLink()" style="background:#7c3aed;">
+                        🔗 Share Link
+                    </button>
+                    <button class="btn" onclick="runRootLocus()" style="background:#ef4444;">
+                        🧭 Root Locus
+                    </button>
+                    <button class="btn" onclick="exportRootLocusCSV()" style="background:#f97316;">
+                        ⬇️ Root Locus CSV
+                    </button>
+                    <button class="btn" onclick="exportRootLocusPNG()" style="background:#fb7185;">
+                        🖼️ Root Locus PNG
+                    </button>
+                    <button class="btn" onclick="openSweepModal()" style="background:#22c55e;">
+                        🧪 Parameter Sweep
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Comparison Modal -->
+        <div id="comparisonModal" class="modal">
+            <div class="modal-content">
+                <span class="close" onclick="closeComparisonModal()">&times;</span>
+                <h3>⚖️ Compare System Configurations</h3>
+                <div class="comparison-form">
+                    <div class="comparison-config">
+                        <h4>Configuration A</h4>
+                        <label for="configAName"></label><input type="text" id="configAName" placeholder="Name (e.g., Good Control)" value="Good Control">
+                        <div id="comparisonParamsA"></div>
+                    </div>
+                    <div class="comparison-config">
+                        <h4>Configuration B</h4>
+                        <label for="configBName"></label><input type="text" id="configBName" placeholder="Name (e.g., Bad Control)" value="Bad Control">
+                        <div id="comparisonParamsB"></div>
+                    </div>
+                </div>
+                <button class="btn btn-success" onclick="runComparison()">Compare Systems</button>
+                <div id="comparisonResults" style="display: none; margin-top: 20px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- Simple Sweep Modal -->
+    <div id="sweepModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeSweepModal()">&times;</span>
+            <h3>🧪 Parameter Sweep</h3>
+            <p style="margin-top:10px;">Select one parameter to sweep and define a range.</p>
+            <div class="form-group">
+                <label for="sweepParam">Parameter</label>
+                <select id="sweepParam"></select>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+                <div class="form-group">
+                    <label for="sweepMin">Min</label>
+                    <input type="number" id="sweepMin" step="0.01" value="0.1">
+                </div>
+                <div class="form-group">
+                    <label for="sweepMax">Max</label>
+                    <input type="number" id="sweepMax" step="0.01" value="2.0">
+                </div>
+                <div class="form-group">
+                    <label for="sweepSteps">Steps</label>
+                    <input type="number" id="sweepSteps" step="1" value="10">
+                </div>
+            </div>
+            <button class="btn btn-success" onclick="runSweep()">Run Sweep</button>
+            <button class="btn" onclick="exportSweepCSV()" style="background:#0ea5e9;">⬇️ Export CSV</button>
+            <div id="sweepResults" style="margin-top:15px;"></div>
+        </div>
+    </div>
+
+    <script>
+       // Three.js variables
+        let scene, camera, renderer, controls;
+        let animationId = null;
+        let isAnimating = false;
+        let current3DData = null;
+        let currentFrame = 0;
+        let animatedGroup = null;
+        let lastFrameTime = 0;
+        const frameIntervalMs = 100; // ~10 FPS for data-driven step
+
+        // System parameters configuration
+        const systemParams = {
+            'second_order': [
+                { id: 'natural_freq', label: 'Natural Frequency (ω)', min: 0.1, max: 5, step: 0.1, value: 1.0 },
+                { id: 'damping_ratio', label: 'Damping Ratio (ζ)', min: 0.1, max: 2, step: 0.1, value: 0.5 }
+            ],
+            'mass_spring_damper': [
+                { id: 'mass', label: 'Mass (m)', min: 0.1, max: 10, step: 0.1, value: 1.0 },
+                { id: 'damping', label: 'Damping (b)', min: 0.1, max: 5, step: 0.1, value: 0.5 },
+                { id: 'spring_constant', label: 'Spring Constant (k)', min: 0.1, max: 10, step: 0.1, value: 2.0 }
+            ],
+            'dc_motor': [
+                { id: 'resistance', label: 'Resistance (R)', min: 0.1, max: 10, step: 0.1, value: 1.0 },
+                { id: 'inductance', label: 'Inductance (L)', min: 0.1, max: 5, step: 0.1, value: 0.5 },
+                { id: 'motor_constant', label: 'Motor Constant (K)', min: 0.01, max: 1, step: 0.01, value: 0.1 }
+            ],
+            'thermal_system': [
+                { id: 'thermal_resistance', label: 'Thermal Resistance', min: 0.1, max: 10, step: 0.1, value: 2.0 },
+                { id: 'thermal_capacitance', label: 'Thermal Capacitance', min: 0.1, max: 10, step: 0.1, value: 5.0 }
+            ]
+        };
+
+        // Example configurations
+        const examples = {
+            'high_overshoot': {
+                systemType: 'second_order',
+                parameters: { natural_freq: 1.0, damping_ratio: 0.2 },
+                concept: 'overshoot'
+            },
+            'slow_settling': {
+                systemType: 'second_order',
+                parameters: { natural_freq: 0.5, damping_ratio: 0.3 },
+                concept: 'settling_time'
+            },
+            'fast_response': {
+                systemType: 'second_order',
+                parameters: { natural_freq: 2.0, damping_ratio: 0.7 },
+                concept: 'rise_time'
+            },
+            'pid_demo': {
+                systemType: 'second_order',
+                parameters: { natural_freq: 1.0, damping_ratio: 0.3 },
+                pid_params: { kp: 0.8, ki: 0.5, kd: 0.2 }
+            }
+        };
+
+        function switchExplanationTab(tabName, el) {
+            // Update tabs
+            document.querySelectorAll('.explanation-tabs .tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            if (el) { el.classList.add('active'); }
+
+            // Update content
+            document.querySelectorAll('.explanation-tabs .tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName + '-tab').classList.add('active');
+        }
+
+        // Initialize Three.js
+        function initThreeJS() {
+            const canvas = document.getElementById('threed-canvas');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf8fafc);
+
+            // Camera - Adjusted for better viewing
+            camera = new THREE.PerspectiveCamera(60, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+            camera.position.set(8, 8, 8); // Better starting position
+            camera.lookAt(0, 0, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({
+                canvas,
+                antialias: true,
+                alpha: true
+            });
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            // Controls with better defaults
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.screenSpacePanning = false;
+            controls.minDistance = 2;
+            controls.maxDistance = 50;
+            controls.maxPolarAngle = Math.PI;
+
+            // Enhanced lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(15, 20, 15);
+            directionalLight.castShadow = true;
+            scene.add(directionalLight);
+
+            const backLight = new THREE.DirectionalLight(0xffffff, 0.4);
+            backLight.position.set(-10, -10, -10);
+            scene.add(backLight);
+
+            // Larger grid for better scale reference
+            const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x888888);
+            scene.add(gridHelper);
+
+            // Larger axes helper
+            const axesHelper = new THREE.AxesHelper(5);
+            scene.add(axesHelper);
+
+            // Group for animated content
+            animatedGroup = new THREE.Group();
+            scene.add(animatedGroup);
+
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize);
+
+            // Initial render
+            animate();
+        }
+
+        // Enhanced Features JavaScript
+        let currentStories = {};
+
+        // Load stories on page load
+        async function loadStories() {
+            try {
+                const response = await fetch('/stories');
+                const stories = await response.json();
+                currentStories = stories;
+
+                const storiesGrid = document.getElementById('storiesGrid');
+                storiesGrid.innerHTML = '';
+
+                Object.entries(stories).forEach(([key, story]) => {
+                    const storyCard = document.createElement('div');
+                    storyCard.className = 'story-card';
+                    storyCard.innerHTML = `
+                        <h4>${story.title}</h4>
+                        <p>${story.description}</p>
+                        <small>Click to explore this scenario</small>
+                    `;
+                    storyCard.onclick = () => loadStory(key);
+                    storiesGrid.appendChild(storyCard);
+                });
+            } catch (error) {
+                console.error('Error loading stories:', error);
+            }
+        }
+
+
+
+        // Frequency Analysis
+        async function runFrequencyAnalysis() {
+            const systemType = document.getElementById('systemType').value;
+            const parameters = getCurrentParameters();
+
+            console.log("Running frequency analysis with:", { systemType, parameters });
+
+            try {
+                showLoading("Running frequency analysis...");
+
+                const response = await fetch('/frequency_analysis', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ system_type: systemType, parameters: parameters })
+                });
+
+                const data = await response.json();
+                hideLoading();
+
+                if (data.error) {
+                    alert('❌ Frequency Analysis Error: ' + data.error);
+                    return;
+                }
+
+                if (!data.success) {
+                    alert('❌ Frequency analysis failed to complete');
+                    return;
+                }
+
+                // Show results in a modal or alert
+                const margins = data.stability_margins;
+                const analysis = data.analysis;
+
+                const resultHTML = `
+                    <div class="analysis-result">
+                        <h4>📊 Frequency Domain Analysis Complete!</h4>
+                        <p><strong>Stability:</strong>
+                            <span class="stability-indicator ${analysis.stability === 'Stable' ? 'stability-stable' : 'stability-unstable'}">
+                                ${analysis.stability}
+                            </span>
+                        </p>
+                        <p><strong>Gain Margin:</strong> ${margins.gain_margin_db} dB</p>
+                        <p><strong>Phase Margin:</strong> ${margins.phase_margin_deg}°</p>
+                        <p><strong>Robustness:</strong> ${analysis.robustness}</p>
+                        <p><strong>Bandwidth:</strong> ${analysis.bandwidth}</p>
+                        ${analysis.recommendations && analysis.recommendations.length > 0 ?
+                          `<p><strong>Recommendations:</strong> ${analysis.recommendations.join(', ')}</p>` : ''}
+                    </div>
+                    ${data.bode_plot ? `<div id="bodePlot" class="bode-plot">${data.bode_plot}</div>` : ''}
+                `;
+
+                // Create a modal to show results
+                showAnalysisModal('Frequency Analysis Results', resultHTML);
+                window.lastBodeData = data;
+
+            } catch (error) {
+                hideLoading();
+                console.error('Error in frequency analysis:', error);
+                alert('❌ Network error during frequency analysis. Check console for details.');
+            }
+        }
+
+        // Root Locus
+        async function runRootLocus() {
+            const systemType = document.getElementById('systemType').value;
+            const parameters = getCurrentParameters();
+            try {
+                showLoading('Computing root locus...');
+                const res = await fetch('/root_locus', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ system_type: systemType, parameters, k_min: 0.01, k_max: 100, k_points: 200 })
+                });
+                const data = await res.json();
+                hideLoading();
+                if (!data.success) { alert(data.error || 'Root locus failed'); return; }
+
+                window.lastRootLocus = data.root_locus || [];
+                // Plot roots in complex plane
+                const plotDiv = document.getElementById('plot');
+                const traces = [];
+                data.root_locus.forEach((pt, idx) => {
+                    const xs = pt.poles.map(p => p.real);
+                    const ys = pt.poles.map(p => p.imag);
+                    traces.push({ x: xs, y: ys, mode: 'markers', type: 'scatter', name: `K=${pt.gain.toFixed(3)}`, marker: { size: 4 } });
+                });
+                const layout = { title: 'Root Locus', xaxis: { title: 'Real' }, yaxis: { title: 'Imag' }, showlegend: false, width: undefined };
+                Plotly.newPlot(plotDiv, traces, layout, { responsive: true });
+            } catch (e) {
+                hideLoading();
+                console.error('Root locus error', e);
+                alert('Root locus error');
+            }
+        }
+
+        function exportRootLocusCSV() {
+            const rl = window.lastRootLocus;
+            if (!rl || !rl.length) { alert('Run root locus first.'); return; }
+            const rows = ['gain,root_index,real,imag'];
+            rl.forEach(pt => {
+                pt.poles.forEach((p, i) => rows.push(`${pt.gain},${i},${p.real},${p.imag}`));
+            });
+            const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'root_locus.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        }
+
+        async function exportRootLocusPNG() {
+            const plotDiv = document.getElementById('plot');
+            if (!plotDiv || !plotDiv.children.length) { alert('Plot something first.'); return; }
+            try {
+                const dataUrl = await Plotly.toImage(plotDiv, { format: 'png', height: 500, width: 900, scale: 2 });
+                const a = document.createElement('a'); a.href = dataUrl; a.download = 'root_locus.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            } catch (e) { console.error('PNG export failed', e); alert('PNG export failed'); }
+        }
+
+        function exportBodeCSV() {
+            const d = window.lastBodeData;
+            if (!d || !d.frequencies) { alert('Run frequency analysis first.'); return; }
+            const rows = ['frequency,magnitude_db,phase_deg'];
+            const n = d.frequencies.length;
+            for (let i = 0; i < n; i++) {
+                const f = d.frequencies[i] ?? '';
+                const m = d.magnitude?.[i] ?? '';
+                const p = d.phase?.[i] ?? '';
+                rows.push(`${f},${m},${p}`);
+            }
+            const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'bode.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        async function exportBodePNG() {
+            const plot = document.getElementById('bodePlot');
+            if (!plot) { alert('Open frequency analysis first.'); return; }
+            try {
+                const img = await Plotly.toImage(plot, { format: 'png', height: 500, width: 900, scale: 2 });
+                const a = document.createElement('a');
+                a.href = img;
+                a.download = 'bode.png';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } catch (e) {
+                console.error('Bode PNG export failed', e);
+                alert('Bode PNG export failed');
+            }
+        }
+
+
+        // Comparison Tool
+        function showComparisonTool() {
+            const modal = document.getElementById('comparisonModal');
+            modal.style.display = 'block';
+
+            // Populate parameter fields for both configurations
+            const systemType = document.getElementById('systemType').value;
+            const currentParams = getCurrentParameters();
+
+            populateComparisonParams('comparisonParamsA', systemType, currentParams, 'a');
+            populateComparisonParams('comparisonParamsB', systemType, currentParams, 'b');
+        }
+
+        function closeComparisonModal() {
+            document.getElementById('comparisonModal').style.display = 'none';
+        }
+
+        function populateComparisonParams(containerId, systemType, currentParams, suffix) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            systemParams[systemType].forEach(param => {
+                const group = document.createElement('div');
+                group.className = 'form-group';
+                group.innerHTML = `
+                    <label for="${param.id}_comp${suffix}">${param.label}</label>
+                    <input type="number" id="${param.id}_comp${suffix}"
+                           step="${param.step}" min="${param.min}" max="${param.max}"
+                           value="${currentParams[param.id] || param.value}">
+                `;
+                container.appendChild(group);
+            });
+        }
+
+        async function runComparison() {
+            const systemType = document.getElementById('systemType').value;
+            const configAName = document.getElementById('configAName').value || 'Config A';
+            const configBName = document.getElementById('configBName').value || 'Config B';
+
+            // Get parameters for both configurations
+            const configA = getComparisonParams('a');
+            const configB = getComparisonParams('b');
+
+            console.log("Running comparison:", { systemType, configA, configB });
+
+            try {
+                showLoading("Comparing systems...");
+
+                const response = await fetch('/compare_systems', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        system_type: systemType,
+                        config1: configA,
+                        config2: configB,
+                        config1_name: configAName,
+                        config2_name: configBName
+                    })
+                });
+
+                const data = await response.json();
+                hideLoading();
+
+                if (data.error) {
+                    alert('❌ Comparison Error: ' + data.error);
+                    return;
+                }
+
+                if (!data.success) {
+                    alert('❌ Comparison failed to complete');
+                    return;
+                }
+
+                // Display comparison results
+                const analysis = data.analysis;
+                const resultsDiv = document.getElementById('comparisonResults');
+                resultsDiv.style.display = 'block';
+                resultsDiv.innerHTML = `
+                    <div class="analysis-result">
+                        <h4>📊 Comparison Results: ${configAName} vs ${configBName}</h4>
+                        <p><strong>Faster Response:</strong> ${analysis.faster_response}</p>
+                        <p><strong>Less Overshoot:</strong> ${analysis.less_overshoot}</p>
+                        <p><strong>Faster Settling:</strong> ${analysis.faster_settling}</p>
+                        <p><strong>Summary:</strong> ${analysis.summary}</p>
+
+                        <div style="margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                            <div>
+                                <h5>${configAName} Metrics:</h5>
+                                <ul style="font-size: 0.9em;">
+                                    <li>Overshoot: ${data.metrics1.overshoot_percent}%</li>
+                                    <li>Rise Time: ${data.metrics1.rise_time}s</li>
+                                    <li>Settling Time: ${data.metrics1.settling_time}s</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <h5>${configBName} Metrics:</h5>
+                                <ul style="font-size: 0.9em;">
+                                    <li>Overshoot: ${data.metrics2.overshoot_percent}%</li>
+                                    <li>Rise Time: ${data.metrics2.rise_time}s</li>
+                                    <li>Settling Time: ${data.metrics2.settling_time}s</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="comparisonPlot" style="margin-top: 20px;">${data.comparison_plot}</div>
+                `;
+
+            } catch (error) {
+                hideLoading();
+                console.error('Error in comparison:', error);
+                alert('❌ Network error during comparison. Check console for details.');
+            }
+        }
+        // Utility functions for loading states
+        function showLoading(message = "Loading...") {
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.style.display = 'flex';
+        }
+
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.style.display = 'none';
+        }
+
+        function showAnalysisModal(title, content) {
+            // Simple alert for now - you can implement a proper modal later
+            const modal = document.createElement('div');
+            modal.style.cssText = `
+                position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+                background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                z-index: 1001; max-width: 90%; max-height: 80vh; overflow-y: auto;
+            `;
+            modal.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                    <h3 style="margin: 0; color: #2563eb;">${title}</h3>
+                    <button onclick="this.parentElement.parentElement.remove()" style="background: none; border: none; font-size: 20px; cursor: pointer;">×</button>
+                </div>
+                ${content}
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // Theme toggle
+        function toggleTheme() {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+            const saved = localStorage.getItem('theme');
+            if (saved === 'dark') {
+                document.documentElement.classList.add('dark');
+            }
+        });
+
+        function getComparisonParams(suffix) {
+            const params = {};
+            const systemType = document.getElementById('systemType').value;
+
+            systemParams[systemType].forEach(param => {
+                const input = document.getElementById(`${param.id}_comp${suffix}`);
+                if (input) {
+                    params[param.id] = parseFloat(input.value);
+                }
+            });
+
+            return params;
+        }
+
+        function getCurrentParameters() {
+            const systemType = document.getElementById('systemType').value;
+            const parameters = {};
+
+            systemParams[systemType].forEach(param => {
+                parameters[param.id] = parseFloat(document.getElementById(param.id).value);
+            });
+
+            return parameters;
+        }
+
+        // Sweep UI
+        function openSweepModal() {
+            const systemType = document.getElementById('systemType').value;
+            const select = document.getElementById('sweepParam');
+            select.innerHTML = '';
+            (systemParams[systemType] || []).forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id; opt.textContent = p.label; select.appendChild(opt);
+            });
+            document.getElementById('sweepModal').style.display = 'block';
+        }
+        function closeSweepModal() { document.getElementById('sweepModal').style.display = 'none'; }
+
+        async function runSweep() {
+            const systemType = document.getElementById('systemType').value;
+            const baseParams = getCurrentParameters();
+            const paramId = document.getElementById('sweepParam').value;
+            const min = parseFloat(document.getElementById('sweepMin').value);
+            const max = parseFloat(document.getElementById('sweepMax').value);
+            const steps = Math.max(2, parseInt(document.getElementById('sweepSteps').value, 10) || 10);
+
+            const values = Array.from({ length: steps }, (_, i) => min + (i * (max - min) / (steps - 1)));
+            const results = [];
+            showLoading('Running sweep...');
+            for (const v of values) {
+                const params = { ...baseParams, [paramId]: v };
+                try {
+                    const response = await fetch('/simulate', {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ system_type: systemType, parameters: params, concept: 'overshoot', pid_params: null })
+                    });
+                    const data = await response.json();
+                    if (data && !data.error) {
+                        results.push({ value: v, metrics: data.metrics });
+                    }
+                } catch (e) { console.warn('sweep step failed', e); }
+            }
+            hideLoading();
+            window.lastSweep = { param: paramId, values, results };
+            const panel = document.getElementById('sweepResults');
+            panel.innerHTML = `<pre style="white-space:pre-wrap;">${results.map(r => `${paramId}=${r.value} | overshoot=${r.metrics.overshoot_percent}% | settle=${r.metrics.settling_time}s | rise=${r.metrics.rise_time}s`).join('\n')}</pre>`;
+        }
+        function exportSweepCSV() {
+            const sw = window.lastSweep; if (!sw) { alert('Run a sweep first.'); return; }
+            const rows = ['param,value,overshoot_percent,settling_time,rise_time'];
+            sw.results.forEach(r => rows.push(`${sw.param},${r.value},${r.metrics.overshoot_percent},${r.metrics.settling_time},${r.metrics.rise_time}`));
+            const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = 'sweep.csv'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        }
+
+        // Initialize enhanced features when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeParameters();
+            initThreeJS();
+            loadStories(); // Load stories on startup
+
+            document.getElementById('systemType').addEventListener('change', initializeParameters);
+        });
+
+        function onWindowResize() {
+            const canvas = document.getElementById('threed-canvas');
+            camera.aspect = canvas.clientWidth / canvas.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+        }
+
+        function resetCamera() {
+            camera.position.set(8, 8, 8);
+            camera.lookAt(0, 0, 0);
+            controls.update();
+        }
+
+        function animate() {
+            animationId = requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function toggleAnimation() {
+            isAnimating = !isAnimating;
+            if (isAnimating && current3DData) {
+                lastFrameTime = 0;
+                requestAnimationFrame(animate3DSystem);
+            }
+        }
+
+        function animate3DSystem(timestamp) {
+            if (!isAnimating || !current3DData) return;
+
+            if (timestamp === undefined) {
+                requestAnimationFrame(animate3DSystem);
+                return;
+            }
+
+            if (timestamp - lastFrameTime >= frameIntervalMs) {
+                // Clear only animated objects
+                while (animatedGroup.children.length > 0) {
+                    const child = animatedGroup.children[0];
+                    animatedGroup.remove(child);
+                    if (child.geometry) child.geometry.dispose?.();
+                    // Materials are simple; omit disposal to avoid churn
+                }
+
+                // Render current frame based on system type into animatedGroup
+                render3DFrame(current3DData, currentFrame);
+
+                // Advance frame
+                currentFrame = (currentFrame + 1) % (current3DData.time_points?.length || 1);
+                lastFrameTime = timestamp;
+            }
+
+            requestAnimationFrame(animate3DSystem);
+        }
+
+        function render3DFrame(data, frameIndex) {
+            if (!data) return;
+
+            switch(data.type) {
+                case 'mass_spring':
+                    renderMassSpringSystem(data, frameIndex);
+                    break;
+                case 'dc_motor':
+                    renderDCMotorSystem(data, frameIndex);
+                    break;
+                case 'thermal':
+                    renderThermalSystem(data, frameIndex);
+                    break;
+                default:
+                    renderDefaultSystem(data, frameIndex);
+            }
+        }
+
+        function renderMassSpringSystem(data, frameIndex) {
+            if (!data.mass_positions || frameIndex >= data.mass_positions.length) return;
+
+            const position = data.mass_positions[frameIndex];
+
+            // Create mass (sphere)
+            const massGeometry = new THREE.SphereGeometry(0.5, 32, 32);
+            const massMaterial = new THREE.MeshPhongMaterial({ color: 0x2563eb });
+            const mass = new THREE.Mesh(massGeometry, massMaterial);
+            mass.position.set(position[0], position[1], position[2]);
+            animatedGroup.add(mass);
+
+            // Create spring (helix)
+            if (data.spring_coils && data.spring_coils[frameIndex]) {
+                const springPoints = data.spring_coils[frameIndex];
+                const springGeometry = new THREE.BufferGeometry().setFromPoints(
+                    springPoints.map(p => new THREE.Vector3(p[0], p[1], p[2]))
+                );
+                const springMaterial = new THREE.LineBasicMaterial({ color: 0xdc2626 });
+                const spring = new THREE.Line(springGeometry, springMaterial);
+                animatedGroup.add(spring);
+            }
+
+            // Create fixed wall
+            const wallGeometry = new THREE.BoxGeometry(0.5, 2, 2);
+            const wallMaterial = new THREE.MeshPhongMaterial({ color: 0x64748b });
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            wall.position.set(-2, 0, 0);
+            animatedGroup.add(wall);
+        }
+
+        function renderDCMotorSystem(data, frameIndex) {
+            if (!data.rotations || frameIndex >= data.rotations.length) return;
+
+            const rotation = data.rotations[frameIndex];
+
+            // Clear previous motor
+            // Previous per-frame motor cleanup is replaced by animatedGroup clearing
+
+            // Create stator (outer ring)
+            const statorGeometry = new THREE.TorusGeometry(1, 0.1, 16, 32);
+            const statorMaterial = new THREE.MeshPhongMaterial({ color: 0x64748b });
+            const stator = new THREE.Mesh(statorGeometry, statorMaterial);
+            stator.userData = { isMotor: true };
+            animatedGroup.add(stator);
+
+            // Create rotor (inner rotating part)
+            const rotorGeometry = new THREE.TorusGeometry(0.5, 0.1, 16, 32);
+            const rotorMaterial = new THREE.MeshPhongMaterial({ color: 0x2563eb });
+            const rotor = new THREE.Mesh(rotorGeometry, rotorMaterial);
+            rotor.rotation.z = rotation.angle;
+            rotor.userData = { isMotor: true };
+            animatedGroup.add(rotor);
+
+            // Create rotor spokes
+            for (let i = 0; i < 4; i++) {
+                const spokeGeometry = new THREE.BoxGeometry(1, 0.05, 0.05);
+                const spokeMaterial = new THREE.MeshPhongMaterial({ color: 0x2563eb });
+                const spoke = new THREE.Mesh(spokeGeometry, spokeMaterial);
+                spoke.rotation.z = rotation.angle + (i * Math.PI / 2);
+                spoke.userData = { isMotor: true };
+                animatedGroup.add(spoke);
+            }
+
+            // Add speed indicator
+            const speed = rotation.speed;
+            const indicatorGeometry = new THREE.CylinderGeometry(0.1, 0.1, Math.abs(speed) * 2, 8);
+            const indicatorMaterial = new THREE.MeshPhongMaterial({
+                color: speed > 0 ? 0x00ff00 : 0xff0000
+            });
+            const indicator = new THREE.Mesh(indicatorGeometry, indicatorMaterial);
+            indicator.rotation.x = Math.PI / 2;
+            indicator.position.set(0, 2, 0);
+            indicator.userData = { isMotor: true };
+            animatedGroup.add(indicator);
+        }
+
+        function renderThermalSystem(data, frameIndex) {
+            if (!data.heat_levels || frameIndex >= data.heat_levels.length) return;
+
+            const heatMap = data.heat_levels[frameIndex];
+
+            heatMap.forEach(heatPoint => {
+                const boxGeometry = new THREE.BoxGeometry(0.8, 0.2, 0.8);
+
+                // Create color from RGB array
+                const color = new THREE.Color();
+                color.setRGB(heatPoint.color[0], heatPoint.color[1], heatPoint.color[2]);
+
+                const boxMaterial = new THREE.MeshPhongMaterial({
+                    color: color
+                });
+                const box = new THREE.Mesh(boxGeometry, boxMaterial);
+                box.position.set(heatPoint.position[0], heatPoint.position[1], heatPoint.position[2]);
+                animatedGroup.add(box);
+            });
+
+            // Add a temperature legend
+            const legendGeometry = new THREE.BoxGeometry(0.1, 3, 0.1);
+            for (let i = 0; i < 5; i++) {
+                const temp = i / 4; // 0 to 1
+                const legendColor = new THREE.Color();
+                legendColor.setRGB(temp, 0.2 * (1 - temp), 1 - temp);
+
+                const legendMaterial = new THREE.MeshPhongMaterial({ color: legendColor });
+                const legend = new THREE.Mesh(legendGeometry, legendMaterial);
+                legend.position.set(3, i - 1.5, 0);
+                animatedGroup.add(legend);
+            }
+        }
+
+        function renderDefaultSystem(data, frameIndex) {
+            if (!data.trajectory || frameIndex >= data.trajectory.length) return;
+
+            // Create trajectory line
+            const points = data.trajectory.slice(0, frameIndex + 1).map(p =>
+                new THREE.Vector3(p[0], p[1], p[2])
+            );
+
+            const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+            const lineMaterial = new THREE.LineBasicMaterial({ color: 0x2563eb });
+            const trajectoryLine = new THREE.Line(lineGeometry, lineMaterial);
+            animatedGroup.add(trajectoryLine);
+
+            // Create current position marker
+            const currentPos = data.trajectory[frameIndex];
+            const markerGeometry = new THREE.SphereGeometry(0.2, 16, 16);
+            const markerMaterial = new THREE.MeshPhongMaterial({ color: 0xdc2626 });
+            const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+            marker.position.set(currentPos[0], currentPos[1], currentPos[2]);
+            animatedGroup.add(marker);
+        }
+
+        // Tab switching
+        function switchTab(tabName, el) {
+            // Update tabs
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            if (el) { el.classList.add('active'); }
+
+            // Update content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            document.getElementById(tabName + '-tab').classList.add('active');
+        }
+
+        // Initialize parameter controls
+        function initializeParameters() {
+            const systemType = document.getElementById('systemType').value;
+            const paramsContainer = document.getElementById('parameters');
+
+            paramsContainer.innerHTML = '<h3>System Parameters</h3>';
+
+            systemParams[systemType].forEach(param => {
+                const group = document.createElement('div');
+                group.className = 'form-group';
+
+                group.innerHTML = `
+                    <label for="${param.id}">${param.label}</label>
+                    <div class="slider-container">
+                        <input type="range" id="${param.id}"
+                               min="${param.min}" max="${param.max}" step="${param.step}" value="${param.value}"
+                               oninput="debouncedOnParamChange('${param.id}', this.value)">
+                        <div class="slider-value" id="${param.id}_value">${param.value}</div>
+                    </div>
+                `;
+
+                paramsContainer.appendChild(group);
+            });
+        }
+
+        let _debounceTimer = null;
+        function updateSliderValue(id, value) {
+            document.getElementById(`${id}_value`).textContent = value;
+        }
+
+        function debouncedOnParamChange(id, value) {
+            updateSliderValue(id, value);
+            if (_debounceTimer) {
+                clearTimeout(_debounceTimer);
+            }
+            _debounceTimer = setTimeout(() => {
+                runSimulation();
+            }, 250);
+        }
+
+        function loadExample(exampleName) {
+            const example = examples[exampleName];
+            if (!example) return;
+
+            document.getElementById('systemType').value = example.systemType;
+
+            if (example.pid_params) {
+                switchTab('pid');
+                document.getElementById('kp').value = example.pid_params.kp;
+                document.getElementById('ki').value = example.pid_params.ki;
+                document.getElementById('kd').value = example.pid_params.kd;
+            } else {
+                switchTab('basic');
+                document.getElementById('concept').value = example.concept;
+            }
+
+            initializeParameters();
+
+            // Set parameter values after a small delay to ensure controls are created
+            setTimeout(() => {
+                Object.entries(example.parameters).forEach(([key, value]) => {
+                    const input = document.getElementById(key);
+                    if (input) {
+                        input.value = value;
+                        updateSliderValue(key, value);
+                    }
+                });
+
+                runSimulation();
+            }, 100);
+        }
+
+        async function autoTune(method) {
+            const systemType = document.getElementById('systemType').value;
+
+            // Collect parameters
+            const parameters = {};
+            systemParams[systemType].forEach(param => {
+                parameters[param.id] = parseFloat(document.getElementById(param.id).value);
+            });
+
+            try {
+                const response = await fetch('/auto_tune', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        system_type: systemType,
+                        parameters: parameters,
+                        tuning_method: method
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                    return;
+                }
+
+                // Update PID parameters
+                document.getElementById('kp').value = data.pid_params.kp;
+                document.getElementById('ki').value = data.pid_params.ki;
+                document.getElementById('kd').value = data.pid_params.kd;
+
+                alert(`Auto-tuned using ${method.replace('_', ' ')} method!`);
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error during auto-tuning');
+            }
+        }
+
+        async function runSimulation() {
+            const systemType = document.getElementById('systemType').value;
+            const concept = document.getElementById('concept').value;
+            const isPidMode = document.getElementById('pid-tab').classList.contains('active');
+
+
+            // Collect parameters
+            const parameters = {};
+            systemParams[systemType].forEach(param => {
+                parameters[param.id] = parseFloat(document.getElementById(param.id).value);
+            });
+
+            // Collect PID parameters if in PID mode
+            let pidParams = null;
+            if (isPidMode) {
+                pidParams = {
+                    kp: parseFloat(document.getElementById('kp').value),
+                    ki: parseFloat(document.getElementById('ki').value),
+                    kd: parseFloat(document.getElementById('kd').value)
+                };
+            }
+
+            try {
+                const response = await fetch('/simulate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        system_type: systemType,
+                        parameters: parameters,
+                        concept: concept,
+                        pid_params: pidParams
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                    return;
+                }
+
+                // Display plot (client-side Plotly rendering)
+                const plotDiv = document.getElementById('plot');
+                const traceResponse = {
+                    x: data.time,
+                    y: data.response,
+                    mode: 'lines',
+                    name: 'System Response',
+                    line: { color: 'blue', width: 3 }
+                };
+                const traces = [traceResponse];
+                if (data.has_pid && data.control_effort && data.control_effort.length) {
+                    traces.push({
+                        x: data.time,
+                        y: data.control_effort,
+                        mode: 'lines',
+                        name: 'Control Effort',
+                        line: { color: 'red', width: 2, dash: 'dash' }
+                    });
+                }
+                const layout = {
+                    title: `System Response - ${document.querySelector(`#systemType option[value="${data.system_type}"]`).textContent}`,
+                    xaxis: { title: 'Time (seconds)' },
+                    yaxis: { title: 'Amplitude' },
+                    showlegend: true
+                };
+                Plotly.newPlot(plotDiv, traces, layout, { responsive: true });
+
+                // Save last simulation data for export/share
+                window.lastSimData = data;
+
+                // Display metrics
+                const metricsGrid = document.getElementById('metricsGrid');
+                metricsGrid.innerHTML = '';
+
+                Object.entries(data.metrics).forEach(([key, value]) => {
+                    const formattedKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                    metricsGrid.innerHTML += `
+                        <div class="metric-card">
+                            <div class="metric-value">${value}</div>
+                            <div class="metric-label">${formattedKey}</div>
+                        </div>
+                    `;
+                });
+
+                // Display explanation
+                if (data.explanation && typeof data.explanation === 'object') {
+                    document.getElementById('explanationSimple').textContent = data.explanation.simple || 'No simple explanation available.';
+                    document.getElementById('explanationTechnical').textContent = data.explanation.technical || 'No technical details available.';
+                    document.getElementById('explanationAnalogy').textContent = data.explanation.analogy || 'No analogy available.';
+                } else {
+                    // Fallback for old format
+                    document.getElementById('explanationSimple').textContent = data.explanation || 'No explanation available.';
+                    document.getElementById('explanationTechnical').textContent = 'Technical details not available.';
+                    document.getElementById('explanationAnalogy').textContent = 'Analogy not available.';
+                }
+
+                // Display system info
+                document.getElementById('systemTypeDisplay').textContent =
+                    document.querySelector(`#systemType option[value="${data.system_type}"]`).textContent;
+                document.getElementById('transferFunction').textContent = data.transfer_function;
+
+                // Show results section
+                document.getElementById('results').style.display = 'block';
+
+                // Update 3D visualization
+                current3DData = data.threed_data;
+                currentFrame = 0;
+                isAnimating = true;
+                resetCamera(); // Reset camera for better viewing
+                lastFrameTime = 0;
+                requestAnimationFrame(animate3DSystem);
+
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error running simulation');
+            }
+        }
+
+        // Export CSV of last simulation
+        function exportCSV() {
+            const data = window.lastSimData;
+            if (!data || !data.time) { alert('Run a simulation first.'); return; }
+            const rows = ['time,response' + (data.has_pid ? ',control_effort' : '')];
+            for (let i = 0; i < data.time.length; i++) {
+                const t = data.time[i];
+                const y = data.response[i] ?? '';
+                const u = data.has_pid ? (data.control_effort[i] ?? '') : null;
+                rows.push(data.has_pid ? `${t},${y},${u}` : `${t},${y}`);
+            }
+            const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'simulation.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Export PNG of plot
+        async function exportPNG() {
+            const plotDiv = document.getElementById('plot');
+            if (!plotDiv || !plotDiv.children.length) { alert('Run a simulation first.'); return; }
+            try {
+                const dataUrl = await Plotly.toImage(plotDiv, { format: 'png', height: 500, width: 900, scale: 2 });
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = 'simulation.png';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            } catch (e) {
+                console.error('PNG export failed', e);
+                alert('PNG export failed');
+            }
+        }
+
+        // Shareable URL state
+        function getStateFromUI() {
+            const systemType = document.getElementById('systemType').value;
+            const params = getCurrentParameters();
+            const isPidMode = document.getElementById('pid-tab').classList.contains('active');
+            const pid = isPidMode ? {
+                kp: parseFloat(document.getElementById('kp').value),
+                ki: parseFloat(document.getElementById('ki').value),
+                kd: parseFloat(document.getElementById('kd').value)
+            } : null;
+            const concept = document.getElementById('concept') ? document.getElementById('concept').value : 'overshoot';
+            return { system_type: systemType, parameters: params, pid_params: pid, concept };
+        }
+
+        function applyStateToUI(state) {
+            if (!state) return;
+            document.getElementById('systemType').value = state.system_type || 'second_order';
+            initializeParameters();
+            setTimeout(() => {
+                Object.entries(state.parameters || {}).forEach(([k, v]) => {
+                    const el = document.getElementById(k);
+                    if (el) { el.value = v; updateSliderValue(k, v); }
+                });
+                if (state.pid_params) {
+                    switchTab('pid');
+                    document.getElementById('kp').value = state.pid_params.kp ?? 1.0;
+                    document.getElementById('ki').value = state.pid_params.ki ?? 0.1;
+                    document.getElementById('kd').value = state.pid_params.kd ?? 0.01;
+                } else if (document.getElementById('concept')) {
+                    switchTab('basic');
+                    document.getElementById('concept').value = state.concept || 'overshoot';
+                }
+                runSimulation();
+            }, 100);
+        }
+
+        function copyShareLink() {
+            const state = getStateFromUI();
+            const encoded = encodeURIComponent(JSON.stringify(state));
+            const url = `${location.origin}${location.pathname}#state=${encoded}`;
+            navigator.clipboard.writeText(url).then(() => {
+                alert('Link copied to clipboard');
+            }, () => {
+                alert('Copy failed');
+            });
+        }
+
+        // Load state from URL on startup
+        document.addEventListener('DOMContentLoaded', function() {
+            const hash = location.hash || '';
+            const match = hash.match(/#state=(.*)$/);
+            if (match && match[1]) {
+                try {
+                    const decoded = JSON.parse(decodeURIComponent(match[1]));
+                    applyStateToUI(decoded);
+                } catch (e) {
+                    console.warn('Failed to parse state from URL');
+                }
+            }
+        });
+
+        // (Removed duplicate DOMContentLoaded listener; initialization is handled above)
+
+        function loadStory(storyKey) {
+            const story = currentStories[storyKey];
+            if (!story) return;
+
+            console.log("Loading story:", story);
+
+            // Set system type and parameters
+            document.getElementById('systemType').value = story.system_type;
+            initializeParameters();
+
+            // Set parameters after a delay to ensure controls are created
+            setTimeout(() => {
+                if (story.parameters) {
+                    Object.entries(story.parameters).forEach(([key, value]) => {
+                        const input = document.getElementById(key);
+                        if (input) {
+                            input.value = value;
+                            updateSliderValue(key, value);
+                        }
+                    });
+                }
+
+                // Switch to appropriate tab
+                if (story.pid_params) {
+                    switchTab('pid');
+                    document.getElementById('kp').value = story.pid_params.kp || 1.0;
+                    document.getElementById('ki').value = story.pid_params.ki || 0.1;
+                    document.getElementById('kd').value = story.pid_params.kd || 0.01;
+                } else {
+                    switchTab('basic');
+                    document.getElementById('concept').value = 'overshoot';
+                }
+
+                // Run simulation first
+                runSimulation().then(() => {
+                    // AFTER simulation completes, show story explanation
+                    setTimeout(() => {
+                        if (story.explanation) {
+                            console.log("Setting story explanations:", story.explanation);
+
+                                    // Force display the results section
+                                    document.getElementById('results').style.display = 'block';
+
+                                    // Set the explanations directly
+                                    document.getElementById('explanationSimple').textContent = story.explanation.simple || 'Explore this real-world scenario to understand system behavior.';
+                                    document.getElementById('explanationTechnical').textContent = story.explanation.technical || 'Technical analysis of the system response.';
+                                    document.getElementById('explanationAnalogy').textContent = story.explanation.analogy || 'Compare this to everyday systems you encounter.';
+
+                                    // Update system info display
+                                    document.getElementById('systemTypeDisplay').textContent = story.title;
+                                    document.getElementById('transferFunction').textContent = `${story.system_type} system - ${story.description}`;
+
+                                    // Switch to simple explanation tab by default for stories
+                                    switchExplanationTab('simple');
+
+                                    console.log("Story explanations set successfully");
+                                }
+                            }, 500);
+                        });
+
+                    }, 100);
+        }
+    </script>
+</body>
+</html>
